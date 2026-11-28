@@ -1,6 +1,6 @@
 # Audio Server
 
-A Python-based audio server that listens for JSON UDP packages to control audio playback.
+A Rust audio server that listens for JSON UDP packages to control audio playback.
 
 > **Note:** This server is designed for local use or deployment on a low-latency, low packet loss LAN. UDP is used for simplicity and low overhead, but it does not guarantee reliable delivery over unreliable networks.
 
@@ -14,42 +14,51 @@ A Python-based audio server that listens for JSON UDP packages to control audio 
 
 ## Installation
 
+On Debian or Ubuntu, install `pkg-config` and `libasound2-dev` before building.
+
 ```bash
-pip install -r requirements.txt
+cargo build --release
 ```
 
 ## Usage
 
 ```bash
-python audio_server.py --list-devices
+cargo run --release -- --list-devices
 ```
 
-Detech which audio devices are available and choose four to use with the `--device` argument:
+Use the names printed by `--list-devices` in port order. For the Linux phone setup,
+load `snd-aloop` and install the repo's [ALSA configuration](../scripts/asound.conf)
+in `/etc/asound.conf` or merge it into `~/.asoundrc`. With the default ports,
+`vCable1_Out` through `vCable4_Out` route 9001 through 9004 to the corresponding
+`vCable*_In` phone inputs.
 
 ```bash
-python audio_server.py \
+cargo run --release -- \
         --host 0.0.0.0 \
         --assets /home/gzalo/BigFile \
         --resources ../game/resources \
         --sinks vCable1_Out,vCable2_Out,vCable3_Out,vCable4_Out
 ```
 
-In windows, something like 
+On Windows, use the endpoint names reported by `--list-devices`. This example
+uses the same speakers for all four ports.
 
 ```
-python audio_server.py --host 0.0.0.0 --assets "D:\Juegos\HugoGoldFlashparty\BigFile" --resources ../game/resources/ --sinks "Altavoces (High Definition Audi, MME,Altavoces (High Definition Audi, MME,Altavoces (High Definition Audi, MME,Altavoces (High Definition Audi, MME"
+cargo run --release -- --host 0.0.0.0 --assets "D:\Juegos\HugoGoldFlashparty\BigFile" --resources ../game/resources --sinks "Altavoces,Altavoces,Altavoces,Altavoces"
 ```
 
-Audio devices can be repeated to make all player audios play through the same device, or you can specify different devices for each player. 
+You can repeat an endpoint if it supports multiple playback streams. The server
+uses the output format reported by each device, preferring mono when supported at
+that format and sample rate.
 
 ### Command Line Arguments
 
 - `--host`: Host to bind to (default: 0.0.0.0)
-- `--port`: Port to listen on (default: 9001)
+- `--ports`: Comma-separated ports to listen on (default: 9001,9002,9003,9004)
 - `--assets`: Path to assets directory (required)
-- `--resources`: Path to resources directory (required)
-- `--device`: Audio device name (optional)
-- `--list-devices`: Comma separated list of available audio devices and exit
+- `--resources`: Path to resources directory to use as a fallback
+- `--sinks`: Comma-separated device names, mapped to `--ports` in order. Exact names take priority over unique partial matches. Missing and ambiguous matches stop startup.
+- `--list-devices`: List available audio devices and exit
 
 ## API
 
